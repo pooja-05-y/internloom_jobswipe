@@ -27,6 +27,26 @@ class _LastSwipe {
 /// no matter which screen triggered the change or how the user navigates
 /// between them.
 class AppState extends ChangeNotifier {
+  /// Gate in front of the rest of the app — starts `false` on every fresh
+  /// launch, so `flutter run` always shows the Welcome screen first. This
+  /// is a UI gate, not real authentication (no backend, no accounts, per
+  /// the "no network calls" constraint) — logging out does NOT clear the
+  /// profile or swipe progress, it just re-locks the gate. Logging back in
+  /// drops the student right back where they were.
+  bool _isLoggedIn = false;
+
+  bool get isLoggedIn => _isLoggedIn;
+
+  void login() {
+    _isLoggedIn = true;
+    notifyListeners();
+  }
+
+  void logout() {
+    _isLoggedIn = false;
+    notifyListeners();
+  }
+
   StudentProfile? _profile;
 
   /// Ordered ids of jobs still in the swipeable stack. Only the first few

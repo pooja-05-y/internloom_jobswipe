@@ -83,18 +83,25 @@ No other pub.dev packages. No network packages, no Firebase — matches the
 
 ## App flow to test
 
-1. First launch → **Profile Setup**. Fill in every required field (Name,
-   College, Branch, Year, CGPA 0–10, ≥1 skill). The **Start Swiping** button
-   stays disabled until all of those are valid.
-2. **Job Stack** → drag the top card left/right, or use the ✕ / ✓ buttons.
+1. First launch → **Welcome screen** (just the app name + a Login button —
+   this is a UI gate, not real authentication; there's no backend). Tap
+   **Login**.
+2. First time logging in → **Profile Setup**. Fill in every required field
+   (Name, College, Branch, Year, CGPA 0–10, ≥1 skill). Name and College
+   only accept letters. The **Start Swiping** button stays disabled until
+   all required fields are valid.
+3. **Job Stack** → drag the top card left/right, or use the ✕ / ✓ buttons.
    Tap (don't drag) the card to open **Job Detail**.
-3. Swipe right on **J003**, **J006**, or **J011** → **Match** screen fires
+4. Swipe right on **J003**, **J006**, or **J011** → **Match** screen fires
    right after the card finishes flying off-screen.
-4. Bottom nav → **My Activity** → Applied tab shows every job you swiped
+5. Bottom nav → **My Activity** → Applied tab shows every job you swiped
    right on (plus 3 pre-seeded demo entries with Viewed/Shortlisted status).
    Withdraw one and confirm it's swipeable again on the Job Stack.
-5. AppBar → person icon → **Edit Profile**, change your skills, save, and
+6. AppBar → person icon → **Edit Profile**, change your skills, save, and
    confirm you're dropped back where you were.
+7. From **Edit Profile**, tap the logout icon → confirm → you're back on
+   the Welcome screen. Logging in again drops you straight back into your
+   existing Job Stack / My Activity (logout doesn't erase your data).
 
 ## Project structure
 
@@ -109,7 +116,8 @@ lib/
     job_card_visual.dart       # Shared card visual (top card + background cards)
     status_chip.dart           # Applied / Viewed / Shortlisted pill
   screens/
-    profile_setup_screen.dart  # Screen 1 (+ Edit Profile reuse)
+    welcome_screen.dart        # Login gate shown on every fresh launch
+    profile_setup_screen.dart  # Screen 1 (+ Edit Profile + Logout)
     job_stack_screen.dart      # Screen 2 — Tricky Part 2 windowing lives here
     job_detail_screen.dart     # Screen 3
     my_activity_screen.dart    # Screen 4
