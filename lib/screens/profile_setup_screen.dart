@@ -36,6 +36,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   bool _nameTouched = false;
   bool _collegeTouched = false;
   bool _cgpaTouched = false;
+  bool _resumeTouched = false;
+  bool _linkedinTouched = false;
+  bool _githubTouched = false;
 
   @override
   void initState() {
@@ -89,13 +92,36 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   bool get _isSkillsValid => _selectedSkills.isNotEmpty;
 
+  /// Resume / LinkedIn / GitHub are optional — an empty field is valid.
+  /// But if the student *does* type something, it must actually look like
+  /// a link (has an http/https scheme and a host with a dot in it), not
+  /// just a random word. This rejects things like "n/a" or "resume.pdf"
+  /// while accepting real URLs such as "https://drive.google.com/...".
+  static bool _looksLikeUrl(String raw) {
+    final value = raw.trim();
+    if (value.isEmpty) return true;
+    final uri = Uri.tryParse(value);
+    if (uri == null) return false;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme != 'http' && scheme != 'https') return false;
+    if (uri.host.isEmpty || !uri.host.contains('.')) return false;
+    return true;
+  }
+
+  bool get _isResumeValid => _looksLikeUrl(_resumeController.text);
+  bool get _isLinkedinValid => _looksLikeUrl(_linkedinController.text);
+  bool get _isGithubValid => _looksLikeUrl(_githubController.text);
+
   bool get _isFormValid =>
       _isNameValid &&
       _isCollegeValid &&
       _isBranchValid &&
       _isYearValid &&
       _isCgpaValid &&
-      _isSkillsValid;
+      _isSkillsValid &&
+      _isResumeValid &&
+      _isLinkedinValid &&
+      _isGithubValid;
 
   void _handleSubmit() {
     if (!_isFormValid) return;
@@ -237,9 +263,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             TextField(
               controller: _resumeController,
               keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
+              onChanged: (_) => setState(() => _resumeTouched = true),
+              onTapOutside: (_) => setState(() => _resumeTouched = true),
+              decoration: InputDecoration(
                 hintText: 'https://drive.google.com/...',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
+                errorText: _resumeTouched && !_isResumeValid
+                    ? 'Enter a full link starting with https://, or leave blank'
+                    : null,
               ),
             ),
             const SizedBox(height: 18),
@@ -247,9 +278,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             TextField(
               controller: _linkedinController,
               keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
+              onChanged: (_) => setState(() => _linkedinTouched = true),
+              onTapOutside: (_) => setState(() => _linkedinTouched = true),
+              decoration: InputDecoration(
                 hintText: 'https://linkedin.com/in/...',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
+                errorText: _linkedinTouched && !_isLinkedinValid
+                    ? 'Enter a full link starting with https://, or leave blank'
+                    : null,
               ),
             ),
             const SizedBox(height: 18),
@@ -257,9 +293,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             TextField(
               controller: _githubController,
               keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
+              onChanged: (_) => setState(() => _githubTouched = true),
+              onTapOutside: (_) => setState(() => _githubTouched = true),
+              decoration: InputDecoration(
                 hintText: 'https://github.com/...',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
+                errorText: _githubTouched && !_isGithubValid
+                    ? 'Enter a full link starting with https://, or leave blank'
+                    : null,
               ),
             ),
             const SizedBox(height: 30),
@@ -297,6 +338,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     if (!_isYearValid) missing.add('Year of study');
     if (!_isCgpaValid) missing.add('Valid CGPA (0.0–10.0)');
     if (!_isSkillsValid) missing.add('At least 1 skill');
+    if (!_isResumeValid) missing.add('Valid resume link (or blank)');
+    if (!_isLinkedinValid) missing.add('Valid LinkedIn link (or blank)');
+    if (!_isGithubValid) missing.add('Valid GitHub link (or blank)');
     return missing.join(', ');
   }
 

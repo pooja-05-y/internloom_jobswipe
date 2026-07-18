@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/job.dart';
 import '../providers/app_state.dart';
-import '../widgets/job_card_visual.dart';
+import '../widgets/job_card_visual.dart' show workModeColor;
 import 'match_screen.dart';
 
 /// Screen 3 — Job Detail. Opened by tapping the top card in the stack.
@@ -76,10 +76,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                height: 220,
-                child: JobCardVisual(job: job),
-              ),
+              _JobHeaderCard(job: job),
               const SizedBox(height: 24),
               _row('Company', job.company),
               _row('Location', job.locationLabel),
@@ -163,4 +160,93 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
             )
             .toList(),
       );
+}
+
+/// A compact, content-sized header for Job Detail — deliberately separate
+/// from `JobCardVisual` (the swipe-stack card). `JobCardVisual` is designed
+/// to fill a fixed-height card in the stack (with a "Top skills" preview
+/// and a "Tap for full details" hint that don't make sense once you're
+/// already ON the detail screen); reusing it here inside a fixed-height
+/// SizedBox caused a bottom-overflow error because its content didn't fit
+/// in the space given. This widget only shows company/stipend/title/
+/// location and sizes itself to its content (`mainAxisSize: min`) instead
+/// of being forced into a fixed height, so it can never overflow no matter
+/// how long the title or company name gets.
+class _JobHeaderCard extends StatelessWidget {
+  final Job job;
+
+  const _JobHeaderCard({required this.job});
+
+  @override
+  Widget build(BuildContext context) {
+    final modeColor = workModeColor(job.workMode);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: modeColor.withOpacity(0.15),
+                child: Text(
+                  job.company.isNotEmpty ? job.company[0].toUpperCase() : '?',
+                  style: TextStyle(color: modeColor, fontWeight: FontWeight.bold, fontSize: 18),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(job.company,
+                        style: const TextStyle(fontSize: 14, color: Colors.black54, fontWeight: FontWeight.w500)),
+                    Text(job.stipend, style: const TextStyle(fontSize: 13, color: Colors.black38)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            job.title,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, height: 1.15),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: modeColor.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.location_on, size: 14, color: modeColor),
+                const SizedBox(width: 4),
+                Text(
+                  job.locationLabel,
+                  style: TextStyle(color: modeColor, fontWeight: FontWeight.w600, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
