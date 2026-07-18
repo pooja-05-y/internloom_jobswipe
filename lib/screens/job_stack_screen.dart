@@ -156,8 +156,23 @@ class _JobStackScreenState extends State<JobStackScreen> {
     }
     // Cards 2 and 3: dimmed, scaled down, offset up — depth effect only,
     // no gestures, no extra widgets beyond the shared visual.
-    final scale = 1 - (index * 0.05);
-    final yOffset = -10.0 * index;
+    //
+    // IMPORTANT: the top card (index 0) is unscaled and exactly fills the
+    // SizedBox, so it fully covers that whole rectangle. For cards 1/2 to
+    // actually be visible poking out from behind it, their upward
+    // Transform.translate has to outrun the inward shrink that
+    // Transform.scale causes (scale shrinks symmetrically toward the
+    // center, including the top edge moving *down*). If the translate is
+    // smaller than half the shrunk height, the "peeking" card never
+    // escapes the top card's footprint and you just see one card — which
+    // is what a too-small offset (relative to the scale step) caused here
+    // before. Keeping the scale step modest (0.04) and the translate step
+    // comfortably larger (18px) guarantees a visible sliver above the top
+    // card for both background cards; `clipBehavior: Clip.none` on the
+    // parent Stack (see build()) lets that sliver paint above the
+    // SizedBox's own bounds instead of being clipped away.
+    final scale = 1 - (index * 0.04);
+    final yOffset = -18.0 * index;
     return IgnorePointer(
       child: Transform.translate(
         offset: Offset(0, yOffset),

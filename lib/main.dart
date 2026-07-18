@@ -57,4 +57,3 @@ class AppRoot extends StatelessWidget {
     );
   }
 }
-

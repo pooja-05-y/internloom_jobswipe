@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../data/skills_data.dart';
@@ -78,8 +79,13 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     super.dispose();
   }
 
-  bool get _isNameValid => _nameController.text.trim().isNotEmpty;
-  bool get _isCollegeValid => _collegeController.text.trim().isNotEmpty;
+  /// Letters, spaces, apostrophes, hyphens, and periods only — so "Mary-Jane
+  /// O'Brien" or "St. Xavier's College" pass, but anything with a digit
+  /// ("John3", "College 42") is rejected.
+  static final RegExp _lettersOnlyPattern = RegExp(r"^[A-Za-z][A-Za-z .'-]*$");
+
+  bool get _isNameValid => _lettersOnlyPattern.hasMatch(_nameController.text.trim());
+  bool get _isCollegeValid => _lettersOnlyPattern.hasMatch(_collegeController.text.trim());
   bool get _isBranchValid => _branch != null;
   bool get _isYearValid => _year != null;
 
@@ -145,12 +151,61 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     // to true — no manual navigation needed here.
   }
 
+  /// Logout only exists in the Edit Profile flow. It doesn't clear the
+  /// profile or swipe progress — it's a session gate, not real
+  /// authentication (see `AppState.logout`) — so logging back in from the
+  /// Welcome screen drops the student right back where they left off.
+  ///
+  /// `popUntil((route) => route.isFirst)` is required here, not just
+  /// `AppState.logout()` alone: this screen was reached by *pushing* a
+  /// route on top of HomeShell, so simply flipping `isLoggedIn` would swap
+  /// what's underneath without dismissing this pushed route — the student
+  /// would still be looking at Edit Profile. Popping back to the root
+  /// route first means AppRoot's reactive rebuild (already showing
+  /// WelcomeScreen, since `logout()` already ran) is what the student
+  /// actually lands on.
+  void _handleLogout() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Logout?'),
+        content: const Text(
+          "You'll be taken back to the welcome screen. Your profile and "
+          "swipe activity stay saved for next time.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              context.read<AppState>().logout();
+              Navigator.of(context).popUntil((route) => route.isFirst);
+            },
+            child: const Text('Logout', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.isEditing ? 'Edit Profile' : 'Set up your profile'),
         automaticallyImplyLeading: widget.isEditing,
+        actions: widget.isEditing
+            ? [
+                IconButton(
+                  tooltip: 'Logout',
+                  icon: const Icon(Icons.logout),
+                  onPressed: _handleLogout,
+                ),
+              ]
+            : null,
       ),
       body: SafeArea(
         child: ListView(
@@ -166,13 +221,17 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             _sectionLabel('Name'),
             TextField(
               controller: _nameController,
+              // Digits can't even be typed or pasted in; the validator
+              // below is a second line of defense against other stray
+              // symbols (numbers are the specific "not a name" signal).
+              inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'[0-9]'))],
               onChanged: (_) => setState(() => _nameTouched = true),
               onTapOutside: (_) => setState(() => _nameTouched = true),
               decoration: InputDecoration(
                 hintText: 'Your full name',
                 border: const OutlineInputBorder(),
                 errorText: _nameTouched && !_isNameValid
-                    ? 'Name is required and cannot be empty'
+                    ? 'Letters only — no numbers or symbols'
                     : null,
               ),
             ),
@@ -180,13 +239,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             _sectionLabel('College'),
             TextField(
               controller: _collegeController,
+              inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'[0-9]'))],
               onChanged: (_) => setState(() => _collegeTouched = true),
               onTapOutside: (_) => setState(() => _collegeTouched = true),
               decoration: InputDecoration(
                 hintText: 'Your college name',
                 border: const OutlineInputBorder(),
                 errorText: _collegeTouched && !_isCollegeValid
-                    ? 'College is required'
+                    ? 'Letters only — no numbers or symbols'
                     : null,
               ),
             ),
