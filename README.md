@@ -128,3 +128,5 @@ lib/
 See `DESIGN_DECISIONS.md` for how each of the four "Tricky Parts" from the
 problem statement was actually solved, and `AI_USAGE_LOG.md` for AI tool
 usage disclosure.
+
+APK:https://github.com/pooja-05-y/internloom_jobswipe/releases/download/v1.0/app-debug.apk
