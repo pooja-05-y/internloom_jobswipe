@@ -5,8 +5,10 @@ import '../data/jobs_data.dart';
 import '../models/job.dart';
 import '../providers/app_state.dart';
 import '../widgets/job_card_visual.dart';
+import '../widgets/smart_filter_sheet.dart';
 import '../widgets/swipeable_card.dart';
 import 'job_detail_screen.dart';
+import 'live_scrape_screen.dart';
 import 'match_screen.dart';
 import 'profile_setup_screen.dart';
 
@@ -78,12 +80,31 @@ class _JobStackScreenState extends State<JobStackScreen> {
     );
   }
 
+  void _showFilterSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => const SmartFilterSheet(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('JobSwipe'),
         actions: [
+          Consumer<AppState>(
+            builder: (context, appState, _) => IconButton(
+              tooltip: 'Smart Filter',
+              icon: Badge(
+                isLabelVisible: appState.hasActiveFilters,
+                smallSize: 8,
+                child: const Icon(Icons.tune),
+              ),
+              onPressed: _showFilterSheet,
+            ),
+          ),
           Consumer<AppState>(
             builder: (context, appState, _) => IconButton(
               tooltip: 'Undo last swipe',
@@ -96,6 +117,13 @@ class _JobStackScreenState extends State<JobStackScreen> {
             icon: const Icon(Icons.person_outline),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const ProfileSetupScreen(isEditing: true)),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Live Job Feed (experimental — makes real network calls)',
+            icon: const Icon(Icons.wifi_tethering, color: Colors.deepOrange),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const LiveScrapeScreen()),
             ),
           ),
         ],
@@ -120,6 +148,19 @@ class _JobStackScreenState extends State<JobStackScreen> {
                 '${stack.length} job${stack.length == 1 ? '' : 's'} left',
                 style: const TextStyle(color: Colors.black45, fontSize: 13),
               ),
+              if (appState.hasActiveFilters) ...[
+                const SizedBox(height: 6),
+                GestureDetector(
+                  onTap: appState.clearFilters,
+                  child: Chip(
+                    avatar: const Icon(Icons.tune, size: 16, color: Colors.deepPurple),
+                    label: const Text('Filters active · tap to clear'),
+                    labelStyle: const TextStyle(fontSize: 11, color: Colors.deepPurple),
+                    backgroundColor: Colors.deepPurple.withOpacity(0.08),
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ],
               Expanded(
                 child: Center(
                   child: SizedBox(
@@ -130,6 +171,20 @@ class _JobStackScreenState extends State<JobStackScreen> {
                       children: [
                         for (int i = visible.length - 1; i >= 0; i--)
                           _buildLayer(i, visible[i]),
+                        // Bonus A — on-card "save for later" bookmark. This is
+                        // a sibling of SwipeableCard within this Stack, added
+                        // *after* (so it paints on top of) the top card —
+                        // deliberately NOT nested inside SwipeableCard's own
+                        // GestureDetector subtree. A tap landing on this small
+                        // icon is captured by IconButton's own opaque hit
+                        // test and never reaches the pan GestureDetector
+                        // beneath it, so it can't reopen the Tricky Part 1
+                        // gesture-arena conflict. See DESIGN_DECISIONS.md.
+                        Positioned(
+                          top: 16,
+                          right: 16,
+                          child: _CardBookmarkButton(jobId: visible.first.id),
+                        ),
                       ],
                     ),
                   ),
@@ -205,6 +260,40 @@ class _JobStackScreenState extends State<JobStackScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Bonus A — bookmark toggle rendered directly on the interactive top card.
+/// Deliberately built as its own small `Material` + `IconButton`, positioned
+/// as a Stack sibling in `_JobStackScreenState.build()` rather than plumbed
+/// through `JobCardVisual`'s `showSaveButton` — that keeps it structurally
+/// outside `SwipeableCard`'s pan `GestureDetector` entirely. See the comment
+/// at its call site.
+class _CardBookmarkButton extends StatelessWidget {
+  final String jobId;
+
+  const _CardBookmarkButton({required this.jobId});
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<AppState>(
+      builder: (context, appState, _) {
+        final saved = appState.isSaved(jobId);
+        return Material(
+          color: Colors.white,
+          shape: const CircleBorder(),
+          elevation: 2,
+          child: IconButton(
+            tooltip: saved ? 'Saved' : 'Save for later',
+            icon: Icon(
+              saved ? Icons.bookmark : Icons.bookmark_border,
+              color: saved ? Colors.deepPurple : Colors.black45,
+            ),
+            onPressed: () => appState.toggleSaved(jobId),
+          ),
+        );
+      },
     );
   }
 }

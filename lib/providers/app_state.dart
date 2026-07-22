@@ -14,6 +14,16 @@ class _LastSwipe {
   const _LastSwipe(this.jobId, this.direction);
 }
 
+/// A closed ₹/month stipend range for the Bonus B Smart Filter. Kept as a
+/// tiny plain class (rather than pulling Flutter's `RangeValues` into this
+/// framework-agnostic state file) — the filter sheet UI converts to/from
+/// `RangeValues` at its own edges.
+class StipendRange {
+  final int min;
+  final int max;
+  const StipendRange(this.min, this.max);
+}
+
 /// Single source of truth for the whole app.
 ///
 /// TRICKY PART 3 — STATE CONSISTENCY ACROSS SCREENS:
@@ -60,6 +70,13 @@ class AppState extends ChangeNotifier {
 
   _LastSwipe? _lastSwipe;
 
+  // Bonus B — Smart Filter. Empty set / null = "no filter on this facet".
+  // Persists until clearFilters() is called (i.e. survives navigation,
+  // swipes, profile edits — anything short of an explicit clear).
+  Set<WorkMode> _filterWorkModes = {};
+  Set<String> _filterSkills = {};
+  StipendRange? _filterStipendRange;
+
   AppState() {
     _stackOrder = kAllJobs.map((j) => j.id).toList();
     _seedDemoActivity();
@@ -104,7 +121,72 @@ class AppState extends ChangeNotifier {
   // Job stack
   // ---------------------------------------------------------------------
 
-  List<Job> get stackJobs => _stackOrder.map(jobById).toList(growable: false);
+  /// Bonus B + Bonus D — combined match score for [job], computed fresh
+  /// every time (never cached), so it always reflects the *current*
+  /// profile and filters. See DESIGN_DECISIONS.md for the full writeup;
+  /// summary:
+  ///  - Bonus D (skill-based ordering): if the student has a profile with
+  ///    skills, score += (overlap between profile skills and the job's
+  ///    required skills) / (job's required-skill count) * 10. Dividing by
+  ///    the job's required-skill count means a job that needs 2 skills and
+  ///    matches both scores as well as one that needs 5 and matches all 5
+  ///    — full fit matters more than raw overlap count.
+  ///  - Bonus B (smart filter): each active filter facet that this job
+  ///    matches adds a flat bonus (work mode +6, each matching filter
+  ///    skill +4, stipend-in-range +6). A job with a null stipendAmount
+  ///    (all real-sourced J021-J033 listings) simply can't earn the
+  ///    stipend bonus — it isn't penalised, it just doesn't get that boost.
+  /// Filters and profile skills are independent and additive: both can
+  /// push the same job toward the top of the stack at once.
+  double _matchScore(Job job) {
+    double score = 0;
+
+    final profile = _profile;
+    if (profile != null && profile.skills.isNotEmpty && job.requiredSkills.isNotEmpty) {
+      final overlap = profile.skills.toSet().intersection(job.requiredSkills.toSet()).length;
+      if (overlap > 0) {
+        score += overlap / job.requiredSkills.length * 10.0;
+      }
+    }
+
+    if (_filterWorkModes.isNotEmpty && _filterWorkModes.contains(job.workMode)) {
+      score += 6.0;
+    }
+
+    if (_filterSkills.isNotEmpty) {
+      final overlap = _filterSkills.intersection(job.requiredSkills.toSet()).length;
+      score += overlap * 4.0;
+    }
+
+    final range = _filterStipendRange;
+    final amount = job.stipendAmount;
+    if (range != null && amount != null && amount >= range.min && amount <= range.max) {
+      score += 6.0;
+    }
+
+    return score;
+  }
+
+  /// The stack, ordered for display. Reordering (Bonus B / Bonus D) only
+  /// ever changes *display order* — it never removes a job, and it never
+  /// mutates [_stackOrder] itself, so applyJob/skipJob (which operate by
+  /// id, not position) are completely unaffected. Ties (e.g. everyone
+  /// scores 0 when there's no profile and no filters) fall back to each
+  /// job's original position in [_stackOrder] via an explicit index
+  /// tiebreak, because Dart's `List.sort` is not guaranteed stable — without
+  /// this, the stack could visibly reshuffle on every rebuild even when
+  /// nothing the student did should change its order.
+  List<Job> get stackJobs {
+    final indexed = <MapEntry<int, Job>>[
+      for (var i = 0; i < _stackOrder.length; i++) MapEntry(i, jobById(_stackOrder[i])),
+    ];
+    indexed.sort((a, b) {
+      final scoreCompare = _matchScore(b.value).compareTo(_matchScore(a.value));
+      if (scoreCompare != 0) return scoreCompare;
+      return a.key.compareTo(b.key);
+    });
+    return indexed.map((e) => e.value).toList(growable: false);
+  }
 
   /// Applies to [id]. Returns true if this job is match-eligible, so the
   /// caller (JobStackScreen / JobDetailScreen) knows to show the Match
@@ -197,6 +279,38 @@ class AppState extends ChangeNotifier {
       _stackOrder.insert(0, last.jobId);
     }
     _lastSwipe = null;
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------
+  // Smart Filter (Bonus B)
+  // ---------------------------------------------------------------------
+
+  Set<WorkMode> get filterWorkModes => Set.unmodifiable(_filterWorkModes);
+  Set<String> get filterSkills => Set.unmodifiable(_filterSkills);
+  StipendRange? get filterStipendRange => _filterStipendRange;
+
+  bool get hasActiveFilters =>
+      _filterWorkModes.isNotEmpty || _filterSkills.isNotEmpty || _filterStipendRange != null;
+
+  /// Sets the active filter facets and re-sorts the stack (via
+  /// [stackJobs]) to surface matching jobs first. Never removes a job —
+  /// only reorders. Persists until [clearFilters] is called.
+  void applyFilters({
+    required Set<WorkMode> workModes,
+    required Set<String> skills,
+    StipendRange? stipendRange,
+  }) {
+    _filterWorkModes = workModes;
+    _filterSkills = skills;
+    _filterStipendRange = stipendRange;
+    notifyListeners();
+  }
+
+  void clearFilters() {
+    _filterWorkModes = {};
+    _filterSkills = {};
+    _filterStipendRange = null;
     notifyListeners();
   }
 }

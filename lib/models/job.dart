@@ -14,7 +14,7 @@ extension WorkModeLabel on WorkMode {
   }
 }
 
-/// A single internship listing. All 20 jobs are hardcoded in `jobs_data.dart`.
+/// A single internship/job listing. All jobs are hardcoded in `jobs_data.dart`.
 /// No network calls are ever made to build this data.
 class Job {
   final String id;
@@ -29,6 +29,15 @@ class Job {
   final String duration;
   final List<String> relatedRoles;
 
+  /// Numeric monthly stipend in ₹, used only by the Bonus B stipend-range
+  /// filter. Null for listings whose compensation isn't a disclosed fixed
+  /// monthly rupee figure (all of J021–J033, the real-sourced full-time /
+  /// contract listings, which show salary text like "salary not disclosed"
+  /// in [stipend] instead) — those jobs simply don't get a stipend-match
+  /// boost when a filter is active, rather than being force-fit into a
+  /// number that isn't real.
+  final int? stipendAmount;
+
   const Job({
     required this.id,
     required this.title,
@@ -41,6 +50,7 @@ class Job {
     required this.description,
     required this.duration,
     required this.relatedRoles,
+    this.stipendAmount,
   });
 
   /// Top 3 required skills — used as chips on the swipe card (card content

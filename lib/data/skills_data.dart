@@ -1,7 +1,8 @@
 /// Master skill list for the Profile Setup multi-select chip picker.
 /// 28 skills — comfortably over the "20+ skills" requirement, and a superset
-/// of every skill mentioned across all 20 job listings so skill-overlap
-/// features (and Bonus D, if attempted later) have real signal.
+/// of every skill mentioned across the original 20 job listings (J001–J020)
+/// so skill-overlap features (and Bonus D, if attempted later) have real
+/// signal.
 const List<String> kAllSkills = [
   'React.js',
   'Next.js',
@@ -31,4 +32,18 @@ const List<String> kAllSkills = [
   'Networking Basics',
   'Manual Testing',
   'Git',
+
+  // Added when J027–J033 were appended (real listings sourced from
+  // Himalayas' public jobs API, see jobs_data.dart) — these are skill
+  // tags those specific postings actually required that weren't already
+  // covered above.
+  'Kubernetes',
+  'AWS',
+  'Terraform',
+  'CI/CD',
+  'Data Engineering',
+  'Cloud Security',
+  'Machine Learning',
+  'Shopify',
+  'Policy Research',
 ];
